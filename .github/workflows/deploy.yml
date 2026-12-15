@@ -1,0 +1,84 @@
+name: Test and Deploy Microservices
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  test-catalog:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: catalog-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v
+
+  test-users:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: users-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v
+
+  test-recommendations:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: recommendations-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v
+
+  deploy-catalog:
+    needs: [test-catalog, test-users, test-recommendations]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ secrets.AZURE_CATALOG_APP_NAME }}
+          publish-profile: ${{ secrets.AZURE_CATALOG_PUBLISH_PROFILE }}
+          package: ./catalog-service
+
+  deploy-users:
+    needs: [test-catalog, test-users, test-recommendations]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ secrets.AZURE_USERS_APP_NAME }}
+          publish-profile: ${{ secrets.AZURE_USERS_PUBLISH_PROFILE }}
+          package: ./users-service
+
+  deploy-recommendations:
+    needs: [test-catalog, test-users, test-recommendations]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ secrets.AZURE_RECOMMENDATIONS_APP_NAME }}
+          publish-profile: ${{ secrets.AZURE_RECOMMENDATIONS_PUBLISH_PROFILE }}
+          package: ./recommendations-service
